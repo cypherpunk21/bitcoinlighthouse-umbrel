@@ -8,7 +8,7 @@ services:
       APP_PORT: 8080
 
   web:
-    image: ghcr.io/cypherpunk21/quanten-check:0.1.0
+    image: ghcr.io/cypherpunk21/quanten-check:0.1.1
     restart: unless-stopped
     # Kein Volume, keine erweiterten Rechte: Die App speichert nichts und
     # spricht nur mit dem Electrum-Server (electrs oder Fulcrum) auf diesem Umbrel.

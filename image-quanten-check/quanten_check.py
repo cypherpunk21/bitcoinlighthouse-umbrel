@@ -37,7 +37,7 @@ from embit.descriptor import Descriptor
 from embit.networks import NETWORKS
 from embit.transaction import Transaction
 
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 NET = NETWORKS["main"]
 
 GAP_DEFAULT = 20
@@ -613,7 +613,7 @@ class App:
             data = json.loads(body or b"{}")
             text = str(data.get("input", ""))
             gap = int(data.get("gap", GAP_DEFAULT))
-        except (ValueError, TypeError):
+        except (ValueError, TypeError, AttributeError):
             return 400, {"error": "Ungültige Anfrage."}
         if not self.busy.acquire(blocking=False):
             return 429, {"error": "Es läuft schon eine Prüfung. Bitte kurz warten."}
@@ -623,6 +623,12 @@ class App:
             return 400, {"error": str(exc)}
         except (ElectrumError, OSError) as exc:
             return 502, {"error": str(exc) or exc.__class__.__name__}
+        except Exception as exc:
+            # Unerwartete Antwort o. Ä.: eine verständliche Meldung statt eines
+            # abgebrochenen Requests. Ins Log nur der Fehlertyp, nie Inhalte.
+            sys.stderr.write(f"Prüfung fehlgeschlagen: {exc.__class__.__name__}\n")
+            return 500, {"error": "Die Prüfung ist unerwartet fehlgeschlagen. Ist der Electrum-Server "
+                                  "fertig synchronisiert? Bitte später noch einmal versuchen."}
         finally:
             self.busy.release()
 
@@ -664,7 +670,17 @@ def make_handler(app: App):
         def do_POST(self):
             if self.path.split("?")[0] != "/api/check":
                 return self._json(404, {"error": "Nicht gefunden"})
-            length = int(self.headers.get("Content-Length") or 0)
+            # Nur Anfragen von der eigenen Seite. Eine fremde Website kann
+            # ohne Rückfrage des Browsers weder diesen Content-Type setzen
+            # noch Sec-Fetch-Site fälschen.
+            ctype = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+            site = (self.headers.get("Sec-Fetch-Site") or "").lower()
+            if ctype != "application/json" or site not in ("", "same-origin", "none"):
+                return self._json(403, {"error": "Anfrage nicht erlaubt."})
+            try:
+                length = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                return self._json(400, {"error": "Ungültige Anfrage."})
             if length > MAX_INPUT_BYTES * 2:
                 return self._json(413, {"error": "Eingabe zu lang."})
             code, data = app.check(self.rfile.read(length))

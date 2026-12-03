@@ -296,9 +296,9 @@ class HttpTests(unittest.TestCase):
         cls.esrv.shutdown()
         cls.esrv.server_close()
 
-    def post(self, payload):
-        req = urllib.request.Request(self.base + "/api/check", data=json.dumps(payload).encode(),
-                                     headers={"Content-Type": "application/json"})
+    def post(self, payload, headers=None):
+        headers = headers or {"Content-Type": "application/json"}
+        req = urllib.request.Request(self.base + "/api/check", data=json.dumps(payload).encode(), headers=headers)
         try:
             with urllib.request.urlopen(req) as r:
                 return r.status, json.loads(r.read())
@@ -324,6 +324,45 @@ class HttpTests(unittest.TestCase):
         code, j = self.post({"input": XPRV})
         self.assertEqual(code, 400)
         self.assertIn("privater Schlüssel", j["error"])
+
+
+class RobustnessTests(HttpTests):
+    def test_foreign_site_and_wrong_content_type_are_refused(self):
+        code, _ = self.post({"input": ZPUB}, {"Content-Type": "text/plain"})
+        self.assertEqual(code, 403)
+        code, _ = self.post({"input": ZPUB}, {"Content-Type": "application/json", "Sec-Fetch-Site": "cross-site"})
+        self.assertEqual(code, 403)
+        code, _ = self.post({"input": ZPUB}, {"Content-Type": "application/json; charset=utf-8",
+                                              "Sec-Fetch-Site": "same-origin"})
+        self.assertEqual(code, 200)
+
+    def test_non_object_json_is_400(self):
+        code, _ = self.post(["kein", "objekt"])
+        self.assertEqual(code, 400)
+
+
+class UnexpectedServerAnswerTest(unittest.TestCase):
+    def test_garbage_from_electrum_gives_clean_500(self):
+        chain = build_chain()
+        chain.handle_orig = chain.handle
+
+        def broken(method, params):
+            if method == "blockchain.transaction.get":
+                return "das ist keine Transaktion"
+            return chain.handle_orig(method, params)
+
+        chain.handle = broken
+        srv = start_server(chain)
+        try:
+            app = qc.App(qc.ServerFinder([("127.0.0.1", srv.server_address[1], False)]))
+            code, data = app.check(json.dumps({"input": ZPUB}).encode())
+            self.assertEqual(code, 500)
+            self.assertIn("unerwartet", data["error"])
+            self.assertNotIn(ZPUB, data["error"])
+            self.assertFalse(app.busy.locked())  # nächste Prüfung möglich
+        finally:
+            srv.shutdown()
+            srv.server_close()
 
 
 if __name__ == "__main__":

@@ -4,7 +4,7 @@ name: Quanten-Check
 tagline: Zeigt, welche deiner Bitcoin auf Adressen mit offengelegtem Schlüssel liegen
 icon: https://raw.githubusercontent.com/cypherpunk21/bitcoinlighthouse-umbrel/main/lighthouse-quanten-check/icon.svg
 category: bitcoin
-version: "0.1.0"
+version: "0.1.1"
 port: 8749
 description: >-
   Ein künftiger Quantencomputer könnte aus einem öffentlichen Schlüssel den privaten
@@ -30,7 +30,8 @@ repo: https://github.com/cypherpunk21/bitcoinlighthouse-umbrel
 support: https://github.com/cypherpunk21/bitcoinlighthouse-umbrel/issues
 gallery: []
 releaseNotes: >-
-  Erste Version.
+  Verständliche Fehlermeldung bei unerwarteten Antworten des Electrum-Servers.
+  Prüfungen lassen sich nur noch von der App-Seite selbst starten, nicht von fremden Websites.
 dependencies: []
 path: ""
 defaultUsername: ""
