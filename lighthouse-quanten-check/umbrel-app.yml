@@ -1,0 +1,37 @@
+manifestVersion: 1
+id: lighthouse-quanten-check
+name: Quanten-Check
+tagline: Zeigt, welche deiner Bitcoin auf Adressen mit offengelegtem Schlüssel liegen
+icon: https://raw.githubusercontent.com/cypherpunk21/bitcoinlighthouse-umbrel/main/lighthouse-quanten-check/icon.svg
+category: bitcoin
+version: "0.1.0"
+port: 8749
+description: >-
+  Ein künftiger Quantencomputer könnte aus einem öffentlichen Schlüssel den privaten
+  berechnen. Gefährdet sind deshalb Coins auf Taproot-Adressen (bc1p…) und auf Adressen,
+  von denen schon einmal ausgegeben wurde und auf denen noch etwas liegt. Der Quanten-Check
+  zeigt dir das mit einer Ampel: grün, orange oder rot.
+
+
+  Einfach den xpub/zpub deiner Wallet, den Wallet-Descriptor oder einzelne Adressen
+  einfügen. Die App leitet die Adressen selbst ab und fragt nur deinen eigenen
+  Electrum-Server auf diesem Umbrel. Nichts geht ins Internet, nichts wird gespeichert,
+  nichts landet im Log. Genau deshalb gehört so ein Check auf die eigene Node und nicht
+  auf eine fremde Website, denn ein xpub verrät alle Adressen und Schlüssel einer Wallet.
+
+
+  Voraussetzung: Die App „Electrs“ oder „Fulcrum“ ist installiert und fertig synchronisiert.
+  Die App erkennt den Server selbst.
+developer: Bitcoinlighthouse
+website: https://bitcoinlighthouse.de
+submitter: Bitcoinlighthouse
+submission: https://github.com/cypherpunk21/bitcoinlighthouse-umbrel
+repo: https://github.com/cypherpunk21/bitcoinlighthouse-umbrel
+support: https://github.com/cypherpunk21/bitcoinlighthouse-umbrel/issues
+gallery: []
+releaseNotes: >-
+  Erste Version.
+dependencies: []
+path: ""
+defaultUsername: ""
+defaultPassword: ""

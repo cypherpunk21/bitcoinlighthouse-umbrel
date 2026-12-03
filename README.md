@@ -1,6 +1,7 @@
 # Bitcoinlighthouse App Store für umbrelOS
 
-Zwei kleine Apps, die Backups von umbrelOS zuverlässiger machen. Installation ohne Terminal:
+Kleine Apps für umbrelOS: zuverlässigere Backups und ein Quanten-Check für die eigene Wallet.
+Installation ohne Terminal:
 **App Store → ⋯ → Community App Stores** und `https://github.com/cypherpunk21/bitcoinlighthouse-umbrel`
 hinzufügen.
 
@@ -8,6 +9,7 @@ hinzufügen.
 |---|---|
 | [Netzlaufwerk-Wächter](#netzlaufwerk-wächter) | Hängt abgerissene Netzwerkfreigaben (SMB) automatisch neu ein, z. B. für Backups auf ein NAS |
 | [Backup-Spiegel](#backup-spiegel) | Kopiert das Umbrel-Backup von der USB-Platte jede Nacht per SFTP auf eine Hetzner Storage Box |
+| [Quanten-Check](#quanten-check) | Zeigt per Ampel, welche Bitcoin auf Adressen mit offengelegtem Schlüssel liegen, geprüft nur gegen die eigene Node |
 
 ---
 
@@ -86,7 +88,8 @@ Wächter nur, was er tun würde.
 1. Version an drei Stellen anheben, beim Wächter: `VERSION` in `image/waechter.py`, `version` in
    `lighthouse-netzlaufwerk-waechter/umbrel-app.yml` und den Image-Tag in
    `lighthouse-netzlaufwerk-waechter/docker-compose.yml`. Beim Backup-Spiegel entsprechend in
-   `image-backup-spiegel/backup_spiegel.py` und `lighthouse-backup-spiegel/`.
+   `image-backup-spiegel/backup_spiegel.py` und `lighthouse-backup-spiegel/`, beim Quanten-Check in
+   `image-quanten-check/quanten_check.py` und `lighthouse-quanten-check/`.
 2. Auf `main` pushen. Die GitHub-Action prüft, dass die Version an allen drei Stellen
    gleich ist, testet den Code und baut das Image für amd64 und arm64 nach
    `ghcr.io/cypherpunk21/netzlaufwerk-waechter`.
@@ -166,11 +169,47 @@ BACKUP_SPIEGEL_E2E="host:port:benutzer:passwort:/home/benutzer" python3 -m unitt
 
 ---
 
+# Quanten-Check
+
+Ein künftiger Quantencomputer könnte aus einem öffentlichen Schlüssel den privaten berechnen. Bei
+den meisten Adressen steht in der Blockchain nur ein Hash des Schlüssels. Der Schlüssel selbst wird
+erst beim Ausgeben öffentlich. Gefährdet sind deshalb:
+
+- **Taproot-Adressen (bc1p…):** Der Schlüssel steht direkt im Output.
+- **Adressen, von denen schon ausgegeben wurde und auf denen noch etwas liegt:** typisch bei
+  wiederverwendeten Adressen.
+
+Der Quanten-Check zeigt das per Ampel. Man fügt einen xpub/ypub/zpub, einen Wallet-Descriptor (z. B.
+aus Sparrow) oder einzelne Adressen ein, mehrere untereinander. Die App leitet die Adressen selbst ab
+und fragt nur den Electrum-Server auf demselben Umbrel.
+
+- **Bleibt zu Hause:** Keine Verbindung ins Internet, nichts wird gespeichert, Eingaben landen in
+  keinem Log. Darum gehört so ein Check auf die eigene Node. Ein xpub verrät alle Adressen und
+  Schlüssel einer Wallet, auf einer fremden Website hätte man genau das Problem, das man prüfen will.
+- **Findet den Server selbst:** erst electrs, dann Fulcrum. Festlegen lässt er sich über
+  `ELECTRUM_HOST`, `ELECTRUM_PORT` und `ELECTRUM_SSL` in `docker-compose.yml`.
+- **Nackter xpub:** Ohne Angabe des Typs werden Legacy, Nested SegWit, Native SegWit und Taproot
+  abgesucht. Dabei fällt auch auf, wenn derselbe Schlüssel über einen anderen Adresstyp schon
+  offengelegt wurde.
+- **Gap-Limit:** Standard 20 wie in den meisten Wallets, in der App einstellbar (bis 200).
+- Läuft ohne Root, ohne Volume, ohne erweiterte Rechte. Der Code steckt in einer Datei
+  (`image-quanten-check/quanten_check.py`). Dazu kommt nur [embit](https://github.com/diybitcoinhardware/embit)
+  für die Ableitung, per Prüfsumme festgenagelt.
+
+Unterstützt: Einzelsignatur-Wallets (pkh, sh-wpkh, wpkh, tr) und Multisig-Descriptors (wsh, sh-wsh).
+Nicht unterstützt: Testnet, Multisig als nackter Ypub/Zpub (dann den Descriptor einfügen).
+
+---
+
 ## Entwicklung
 
 ```sh
 python3 -m unittest discover -s tests -v
 ```
+
+Für die Tests des Quanten-Checks braucht es embit:
+`pip install --require-hashes -r image-quanten-check/requirements.txt`. Ein kleiner Electrum-Server
+im Test spielt dabei die Blockchain nach.
 
 Einstellungen des Wächters über Umgebungsvariablen: `CHECK_INTERVAL` (60), `CHECK_TIMEOUT` (20),
 `FAIL_THRESHOLD` (3), `REMOUNT_WARN` (600), `NETWORK_ROOT` (`/home/umbrel/umbrel/network`),

@@ -1,0 +1,19 @@
+version: "3.7"
+
+services:
+  app_proxy:
+    environment:
+      # Format: <app-id>_<service>_1
+      APP_HOST: lighthouse-quanten-check_web_1
+      APP_PORT: 8080
+
+  web:
+    image: ghcr.io/cypherpunk21/quanten-check:0.1.0
+    restart: unless-stopped
+    # Kein Volume, keine erweiterten Rechte: Die App speichert nichts und
+    # spricht nur mit dem Electrum-Server (electrs oder Fulcrum) auf diesem Umbrel.
+    # Sucht den Server selbst. Nur bei Bedarf festlegen, z. B. für Fulcrum mit SSL:
+    # environment:
+    #   ELECTRUM_HOST: fulcrum_fulcrum_1
+    #   ELECTRUM_PORT: "50002"
+    #   ELECTRUM_SSL: "false"

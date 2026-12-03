@@ -1,0 +1,69 @@
+name: Quanten-Check-Image bauen
+
+# Baut das Image bei jedem Push auf main, der den Quanten-Check betrifft.
+# Die Version kommt aus lighthouse-quanten-check/umbrel-app.yml.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "image-quanten-check/**"
+      - "tests/test_quanten_check.py"
+      - "lighthouse-quanten-check/**"
+      - ".github/workflows/quanten-check.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Tests
+        run: |
+          pip install --require-hashes -r image-quanten-check/requirements.txt
+          python3 -m unittest tests.test_quanten_check -v
+
+      - name: Version prüfen
+        id: version
+        run: |
+          version="$(sed -n 's/^version: *"\{0,1\}\([^"]*\)"\{0,1\} *$/\1/p' lighthouse-quanten-check/umbrel-app.yml)"
+          echo "Version laut umbrel-app.yml: ${version}"
+          test -n "${version}"
+          grep -q "quanten-check:${version}\$" lighthouse-quanten-check/docker-compose.yml \
+            || { echo "docker-compose.yml verweist nicht auf Image-Tag ${version}"; exit 1; }
+          grep -q "^VERSION = \"${version}\"\$" image-quanten-check/quanten_check.py \
+            || { echo "VERSION in quanten_check.py ist nicht ${version}"; exit 1; }
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/quanten-check
+          tags: |
+            type=raw,value=${{ steps.version.outputs.version }}
+            type=raw,value=latest
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: image-quanten-check
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
