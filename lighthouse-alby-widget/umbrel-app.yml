@@ -1,0 +1,62 @@
+manifestVersion: 1
+id: lighthouse-alby-widget
+name: Alby-Widget
+tagline: Zeigt auf dem Startbildschirm, ob dein Alby Hub Zahlungen annimmt
+icon: https://raw.githubusercontent.com/cypherpunk21/bitcoinlighthouse-umbrel/main/lighthouse-alby-widget/icon.svg
+category: bitcoin
+version: "0.1.0"
+port: 8752
+description: >-
+  Alby Hub kann laufen und trotzdem keine Zahlung annehmen. Nach einem Neustart des
+  Umbrel bleibt er gesperrt, bis jemand das Passwort eingibt. Ein Relay kann weg sein,
+  oder die Lightning-Adresse zeigt auf eine andere Wallet. Das Alby-Widget prüft das
+  laufend und zeigt das Ergebnis als Widget auf dem Startbildschirm.
+
+
+  Vier Kacheln: Alby Hub (entsperrt, Relays verbunden), NWC (Antwort auf eine
+  verschlüsselte Anfrage über das Relay), LUD-06 (deine Lightning-Adresse stellt eine
+  gültige Rechnung aus, und sie kommt von diesem Hub) und LUD-21 (der Verify-Link meldet
+  den Zahlungsstatus).
+
+
+  Einrichten mit einem Klick: „Mit Alby Hub verbinden“ legt in Alby Hub eine Verbindung an,
+  die nur lesen darf. Geld bewegen kann sie nicht. Ihren Schlüssel erzeugt die App selbst,
+  er verlässt den Umbrel nicht.
+
+
+  Das Widget fügst du über „Widgets bearbeiten“ auf dem Startbildschirm hinzu.
+
+
+  Inoffizielle App von Bitcoinlighthouse, nicht von Alby.
+developer: Bitcoinlighthouse
+website: https://bitcoinlighthouse.de
+submitter: Bitcoinlighthouse
+submission: https://github.com/cypherpunk21/bitcoinlighthouse-umbrel
+repo: https://github.com/cypherpunk21/bitcoinlighthouse-umbrel
+support: https://github.com/cypherpunk21/bitcoinlighthouse-umbrel/issues
+gallery: []
+releaseNotes: >-
+  Erste Version.
+dependencies:
+  - albyhub
+path: ""
+defaultUsername: ""
+defaultPassword: ""
+widgets:
+  - id: "status"
+    type: "four-stats"
+    refresh: "30s"
+    endpoint: "web:8080/widgets/status"
+    link: ""
+    example:
+      type: "four-stats"
+      link: ""
+      items:
+        - title: "Alby Hub"
+          text: "✅ läuft"
+        - title: "NWC"
+          text: "✅ 0,8 s"
+        - title: "LUD-06"
+          text: "✅ OK"
+        - title: "LUD-21"
+          text: "✅ OK"
