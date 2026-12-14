@@ -42,8 +42,14 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from embit import ec
 
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 APP_NAME = "Alby-Widget"
+
+# Kennung für Anfragen ins Internet (Relay, Server der Lightning-Adresse): die eines
+# gewöhnlichen Browsers, damit nichts auf das Widget hinweist. Ganz ohne Kennung oder mit
+# der von Python weisen Cloudflare und andere Schutzdienste Anfragen oft ab.
+USER_AGENT = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+              "(KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36")
 
 MAX_BODY = 8 * 1024             # größte Anfrage an die eigene Oberfläche
 MAX_HTTP_BYTES = 256 * 1024     # größte Antwort eines LNURL-Servers oder des Hubs
@@ -264,7 +270,7 @@ class WebSocket:
             sock.sendall((
                 f"GET {path} HTTP/1.1\r\nHost: {host_header}\r\nUpgrade: websocket\r\n"
                 f"Connection: Upgrade\r\nSec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n"
-                f"User-Agent: {APP_NAME}/{VERSION}\r\n\r\n"
+                f"User-Agent: {USER_AGENT}\r\n\r\n"
             ).encode())
             buf = b""
             while b"\r\n\r\n" not in buf:
@@ -665,7 +671,7 @@ def fetch_json(url: str, timeout: float = 15, https_only: bool = True):
     if scheme not in ("http", "https") or (https_only and scheme != "https"):
         raise FetchError("nur https://-Adressen erlaubt")
     req = urllib.request.Request(url, headers={"Accept": "application/json",
-                                               "User-Agent": f"{APP_NAME}/{VERSION}"})
+                                               "User-Agent": USER_AGENT})
     opener = urllib.request.build_opener(_Redirects(https_only))
     try:
         with opener.open(req, timeout=timeout) as resp:

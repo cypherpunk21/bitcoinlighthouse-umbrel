@@ -242,6 +242,31 @@ class ParseTest(unittest.TestCase):
         self.assertEqual(lc.lnurlp_url("alice@getalby.com"), "https://getalby.com/.well-known/lnurlp/alice")
 
 
+class HandshakeTest(unittest.TestCase):
+    def test_websocket_sends_browser_user_agent(self):
+        srv = socket.create_server(("127.0.0.1", 0))
+        port = srv.getsockname()[1]
+        seen = {}
+
+        def accept():
+            conn, _ = srv.accept()
+            data = b""
+            while b"\r\n\r\n" not in data:
+                data += conn.recv(4096)
+            seen["request"] = data.decode()
+            conn.sendall(b"HTTP/1.1 403 Forbidden\r\n\r\n")
+            conn.close()
+
+        t = threading.Thread(target=accept)
+        t.start()
+        with self.assertRaises(lc.WsError):
+            lc.WebSocket(f"ws://127.0.0.1:{port}/v1", timeout=5)
+        t.join(5)
+        srv.close()
+        self.assertIn(f"User-Agent: {lc.USER_AGENT}\r\n", seen["request"])
+        self.assertNotIn("Alby-Widget", seen["request"])
+
+
 class FrameTest(unittest.TestCase):
     """Frames direkt auf einem Socket-Paar: Ping, Fragmente, Maskierung, Close."""
 
@@ -361,6 +386,7 @@ class LnurlServer:
     def __init__(self):
         self.mode = set()
         self.calls = []
+        self.agents = []
         outer = self
 
         class H(BaseHTTPRequestHandler):
@@ -379,6 +405,7 @@ class LnurlServer:
                 parts = urllib.parse.urlsplit(self.path)
                 q = urllib.parse.parse_qs(parts.query)
                 outer.calls.append(parts.path)
+                outer.agents.append(self.headers.get("User-Agent", ""))
                 base = f"http://127.0.0.1:{outer.port}"
                 m = outer.mode
                 if parts.path == "/.well-known/lnurlp/alice":
@@ -431,6 +458,7 @@ class LnurlTest(unittest.TestCase):
     def setUp(self):
         self.srv.mode = set()
         self.srv.calls = []
+        self.srv.agents = []
 
     def test_all_good_from_this_hub(self):
         seen = []
@@ -476,6 +504,14 @@ class LnurlTest(unittest.TestCase):
         lud06, _ = lc.check_lnurl(f"bob@127.0.0.1:{port}", https_only=False)
         self.assertEqual(lud06.state, lc.FAIL)
         self.assertIn("Verbindung abgelehnt", lud06.message)
+
+    def test_no_identifying_user_agent(self):
+        self.srv.check(lookup=lambda pr: (True, ""))
+        self.assertEqual(len(self.srv.agents), 3)
+        for agent in self.srv.agents:
+            self.assertEqual(agent, lc.USER_AGENT)
+            self.assertNotIn("alby", agent.lower())
+            self.assertNotIn("python", agent.lower())
 
     def test_https_only(self):
         with self.assertRaises(lc.FetchError):
