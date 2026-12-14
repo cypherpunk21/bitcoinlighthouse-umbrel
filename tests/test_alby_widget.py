@@ -581,14 +581,19 @@ class MonitorTest(unittest.TestCase):
         self.assertIsNone(again.connection())
 
     def test_unwritable_store(self):
-        os.chmod(self.tmp, 0o500)
+        # Leerer, schreibgeschützter Ordner: Die App muss einen Schlüssel anlegen, kann ihn
+        # nicht speichern, läuft aber mit dem Schlüssel im Speicher weiter.
+        ro = os.path.join(self.tmp, "nur-lesen")
+        os.mkdir(ro, 0o500)
         try:
-            if os.access(self.tmp, os.W_OK):
+            if os.access(ro, os.W_OK):
                 self.skipTest("läuft als root, Rechte greifen nicht")
-            store = lc.Store(os.path.join(self.tmp))
+            store = lc.Store(ro)
             self.assertIn("nicht speichern", store.error)
+            self.assertTrue(lc.HEX64.match(store.get("client_secret")))
+            self.assertTrue(lc.HEX64.match(store.client_pubkey()))
         finally:
-            os.chmod(self.tmp, 0o700)
+            os.chmod(ro, 0o700)
 
 
 class WebTest(unittest.TestCase):
