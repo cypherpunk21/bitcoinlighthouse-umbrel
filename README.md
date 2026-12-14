@@ -1,6 +1,7 @@
 # Bitcoinlighthouse App Store für umbrelOS
 
-Kleine Apps für umbrelOS: zuverlässigere Backups und ein Quanten-Check für die eigene Wallet.
+Kleine Apps für umbrelOS: zuverlässigere Backups, ein Quanten-Check für die eigene Wallet und
+ein Status-Widget für Alby Hub.
 Installation ohne Terminal:
 **App Store → ⋯ → Community App Stores** und `https://github.com/cypherpunk21/bitcoinlighthouse-umbrel`
 hinzufügen.
@@ -10,6 +11,7 @@ hinzufügen.
 | [Netzlaufwerk-Wächter](#netzlaufwerk-wächter) | Hängt abgerissene Netzwerkfreigaben (SMB) automatisch neu ein, z. B. für Backups auf ein NAS |
 | [Backup-Spiegel](#backup-spiegel) | Kopiert das Umbrel-Backup von der USB-Platte jede Nacht per SFTP auf eine Hetzner Storage Box |
 | [Quanten-Check](#quanten-check) | Zeigt per Ampel, welche Bitcoin auf Adressen mit offengelegtem Schlüssel liegen, geprüft nur gegen die eigene Node |
+| [Alby-Widget](#alby-widget) | Widget auf dem Startbildschirm: Läuft Alby Hub so, dass NWC-Zahlungen und die Lightning-Adresse (LUD-06, LUD-21) funktionieren? |
 
 ---
 
@@ -89,7 +91,8 @@ Wächter nur, was er tun würde.
    `lighthouse-netzlaufwerk-waechter/umbrel-app.yml` und den Image-Tag in
    `lighthouse-netzlaufwerk-waechter/docker-compose.yml`. Beim Backup-Spiegel entsprechend in
    `image-backup-spiegel/backup_spiegel.py` und `lighthouse-backup-spiegel/`, beim Quanten-Check in
-   `image-quanten-check/quanten_check.py` und `lighthouse-quanten-check/`.
+   `image-quanten-check/quanten_check.py` und `lighthouse-quanten-check/`, beim Alby-Widget in
+   `image-alby-widget/alby_widget.py` und `lighthouse-alby-widget/`.
 2. Auf `main` pushen. Die GitHub-Action prüft, dass die Version an allen drei Stellen
    gleich ist, testet den Code und baut das Image für amd64 und arm64 nach
    `ghcr.io/cypherpunk21/netzlaufwerk-waechter`.
@@ -201,6 +204,69 @@ Nicht unterstützt: Testnet, Multisig als nackter Ypub/Zpub (dann den Descriptor
 
 ---
 
+# Alby-Widget
+
+Inoffizielle App von Bitcoinlighthouse, nicht von Alby.
+
+Alby Hub kann laufen und trotzdem keine Zahlung annehmen. Nach einem Neustart des Umbrel bleibt er
+gesperrt, bis jemand das Passwort eingibt. Ein Relay kann weg sein, oder die Lightning-Adresse zeigt
+auf eine andere Wallet. Das Alby-Widget prüft das laufend und zeigt es als Widget auf dem
+Startbildschirm.
+
+| Kachel | Was geprüft wird | Wie oft |
+|---|---|---|
+| **Alby Hub** | Entsperrt, Node läuft, Relays verbunden. Fragt `/api/info` direkt im Umbrel-Netz. | 30 s |
+| **NWC** | Eine verschlüsselte Anfrage `get_info` geht über das Relay an den Hub (NIP-47, NIP-44). Angezeigt wird die Antwortzeit. | 5 min |
+| **LUD-06** | Die Lightning-Adresse stellt eine Rechnung über 1 sat aus. Geprüft werden Betrag und Beschreibungs-Hash, und per `lookup_invoice`, ob die Rechnung von diesem Hub stammt. | 30 min |
+| **LUD-21** | Der Verify-Link dieser Rechnung meldet ihren Status (offen). | 30 min |
+
+Schlägt eine Prüfung fehl, kommt sie früher wieder dran: NWC nach einer Minute, die Lightning-Adresse
+nach fünf. Wird Alby Hub nach dem Entsperren wieder grün, laufen NWC und Lightning-Adresse sofort
+hinterher. Die App-Seite zeigt zu jeder Kachel die Einzelheiten und die letzten Zustandswechsel.
+
+## Einrichten
+
+1. **Alby-Widget** aus dem Store installieren. Es setzt Alby Hub voraus.
+2. App öffnen und **Mit Alby Hub verbinden** klicken (Alby Hub muss dafür entsperrt sein). Alby Hub öffnet sich mit einer vorbereiteten
+   Verbindung „Alby-Widget“, die nur zwei Rechte hat: *Read your node info* und *Lookup status of
+   invoices*. Bestätigen. Alby Hub schickt dich zurück, dort **Übernehmen** klicken.
+3. Die Lightning-Adresse aus Alby Hub wird mit übernommen. Eine andere lässt sich darunter eintragen.
+4. Auf dem Startbildschirm **Widgets bearbeiten** (Rechtsklick auf den Hintergrund oder „Widgets“ im
+   Dock) und das Alby-Widget hinzufügen.
+
+Den Schlüssel der Verbindung erzeugt die App selbst. Alby Hub bekommt nur den öffentlichen Teil, das
+Geheimnis wandert weder durch den Browser noch über das Relay. Läuft Alby Hub auf einem anderen Gerät
+oder geht es um eine andere NWC-Wallet: Unter „Verbindungs-Code einfügen“ lässt sich ein
+`nostr+walletconnect://…`-Code eintragen. Bitte keinen mit Zahlungsrecht. Darf eine Verbindung zahlen
+oder signieren, zeigt die NWC-Kachel Orange.
+
+## Grenzen
+
+- **Liquidität:** Eine ausgestellte Rechnung heißt noch nicht, dass jede Zahlung durchkommt. Dafür
+  braucht der Hub genug eingehende Liquidität in offenen Kanälen. Das zeigt nur eine echte Zahlung.
+- **Testrechnungen:** Jede LUD-06-Prüfung legt eine unbezahlte Rechnung über 1 sat an. Sie verfällt
+  von selbst und taucht in der Transaktionsliste von Alby Hub nicht auf (die zeigt nur bezahlte).
+- **Internet:** Die Prüfungen von NWC und Lightning-Adresse gehen ins Internet, zum Relay und zum
+  Server der Lightning-Adresse, genau wie jede Zahlung. Die Prüfung von Alby Hub bleibt im Umbrel.
+- **Keine Benachrichtigung:** Das Widget zeigt den Zustand, es schickt keine Nachricht aufs Handy.
+
+## Technik
+
+Der Code steckt in einer Datei (`image-alby-widget/alby_widget.py`): Python-Standardbibliothek
+plus [embit](https://github.com/diybitcoinhardware/embit) für secp256k1 (Schnorr-Signaturen, ECDH),
+per Prüfsumme festgenagelt. WebSocket, NIP-44 (ChaCha20, HKDF) und das Lesen von BOLT11-Rechnungen sind
+darin selbst umgesetzt, damit keine weiteren Abhängigkeiten nötig sind. Abgesichert wird das durch
+Tests: NIP-44 gegen die offiziellen Testvektoren, BOLT11 gegen die Beispiele aus der Spezifikation,
+und NWC gegen Albys eigene Wallet-Service-Implementierung (`@getalby/sdk`) über ein echtes Relay, das
+jede Signatur mit `nostr-tools` prüft.
+
+Die App läuft ohne Root und ohne erweiterte Rechte. Sie speichert nur ihre Einstellungen in
+`data/config.json` (nur für den Besitzer lesbar). Einstellbar über Umgebungsvariablen in
+`docker-compose.yml`: `ALBYHUB_URL` (`http://albyhub_server_1:8080`), `ALBYHUB_WEB_PORT` (59000),
+`HUB_INTERVAL` (30), `NWC_INTERVAL` (300), `LNURL_INTERVAL` (1800), `NWC_TIMEOUT` (20).
+
+---
+
 ## Entwicklung
 
 ```sh
@@ -210,6 +276,10 @@ python3 -m unittest discover -s tests -v
 Für die Tests des Quanten-Checks braucht es embit:
 `pip install --require-hashes -r image-quanten-check/requirements.txt`. Ein kleiner Electrum-Server
 im Test spielt dabei die Blockchain nach.
+
+Der Interop-Test des Alby-Widgets braucht zusätzlich Node:
+`npm ci --prefix tests/nwc-interop`. Ohne Node werden diese Tests übersprungen, die GitHub-Action
+lässt sie immer laufen.
 
 Einstellungen des Wächters über Umgebungsvariablen: `CHECK_INTERVAL` (60), `CHECK_TIMEOUT` (20),
 `FAIL_THRESHOLD` (3), `REMOUNT_WARN` (600), `NETWORK_ROOT` (`/home/umbrel/umbrel/network`),

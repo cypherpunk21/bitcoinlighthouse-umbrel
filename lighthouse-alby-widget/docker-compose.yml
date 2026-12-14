@@ -1,0 +1,24 @@
+version: "3.7"
+
+services:
+  app_proxy:
+    environment:
+      # Format: <app-id>_<service>_1
+      APP_HOST: lighthouse-alby-widget_web_1
+      APP_PORT: 8080
+
+  web:
+    image: ghcr.io/cypherpunk21/alby-widget:0.1.0
+    restart: unless-stopped
+    user: "1000:1000"
+    # Keine erweiterten Rechte. In data/ liegen nur die Einstellungen: der
+    # Schlüssel der NWC-Verbindung (darf nur lesen) und die Lightning-Adresse.
+    volumes:
+      - ${APP_DATA_DIR}/data:/data
+    # Nur bei Bedarf ändern:
+    # environment:
+    #   ALBYHUB_URL: http://albyhub_server_1:8080   # Alby Hub im Umbrel-Netz, "" schaltet die Prüfung ab
+    #   ALBYHUB_WEB_PORT: "59000"                    # Port von Alby Hub im Browser (für „Mit Alby Hub verbinden“)
+    #   HUB_INTERVAL: "30"                           # Sekunden zwischen zwei Prüfungen von Alby Hub
+    #   NWC_INTERVAL: "300"                          # … von NWC
+    #   LNURL_INTERVAL: "1800"                       # … der Lightning-Adresse (legt jedes Mal eine 1-sat-Rechnung an)
