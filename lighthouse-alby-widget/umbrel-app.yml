@@ -4,7 +4,7 @@ name: Alby-Widget
 tagline: Zeigt auf dem Startbildschirm, ob dein Alby Hub Zahlungen annimmt
 icon: https://raw.githubusercontent.com/cypherpunk21/bitcoinlighthouse-umbrel/main/lighthouse-alby-widget/icon.svg
 category: bitcoin
-version: "0.1.0"
+version: "0.1.1"
 port: 8752
 description: >-
   Alby Hub kann laufen und trotzdem keine Zahlung annehmen. Nach einem Neustart des
@@ -36,7 +36,8 @@ repo: https://github.com/cypherpunk21/bitcoinlighthouse-umbrel
 support: https://github.com/cypherpunk21/bitcoinlighthouse-umbrel/issues
 gallery: []
 releaseNotes: >-
-  Erste Version.
+  Anfragen ins Internet (Relay, Server der Lightning-Adresse) tragen keine Kennung des
+  Widgets mehr, sondern die eines gewöhnlichen Browsers.
 dependencies:
   - albyhub
 path: ""
